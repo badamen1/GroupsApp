@@ -1,0 +1,94 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String    @id @default(uuid())
+  username     String    @unique
+  email        String    @unique
+  passwordHash String
+  avatarUrl    String?
+  bio          String?
+  lastSeen     DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+
+  // Relations
+  ownedGroups  Group[]   @relation("GroupOwner")
+  memberships  GroupMember[]
+  messages     Message[]
+  messageStatus MessageStatus[]
+}
+
+model Group {
+  id               String    @id @default(uuid())
+  name             String
+  description      String?
+  avatarUrl        String?
+  ownerId          String
+  subscriptionType String?   @default("free")
+  createdAt        DateTime  @default(now())
+
+  owner        User          @relation("GroupOwner", fields: [ownerId], references: [id])
+  members      GroupMember[]
+  channels     Channel[]
+  messages     Message[]
+}
+
+model Channel {
+  id          String   @id @default(uuid())
+  groupId     String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  group    Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  messages Message[]
+}
+
+model GroupMember {
+  userId   String
+  groupId  String
+  role     String   @default("member") // admin | member
+  joinedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([userId, groupId])
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  senderId    String
+  type        String   // group | channel | private
+  groupId     String?
+  channelId   String?
+  receiverId  String?  // For private messages
+  content     String?
+  messageType String   @default("text") // text | file | image
+  fileUrl     String?
+  createdAt   DateTime @default(now())
+
+  sender   User    @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  group    Group?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  channel  Channel? @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  
+  statuses MessageStatus[]
+}
+
+model MessageStatus {
+  messageId String
+  userId    String
+  status    String   @default("sent") // sent | delivered | read
+  updatedAt DateTime @default(now()) @updatedAt
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+}

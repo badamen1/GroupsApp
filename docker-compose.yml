@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    container_name: groupsapp-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: groupsapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    container_name: groupsapp-api
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/groupsapp?schema=public"
+      JWT_SECRET: "super-secret-key"
+      JWT_REFRESH_SECRET: "super-refresh-secret-key"
+      PORT: 3000
+    depends_on:
+      - db
+    volumes:
+      - ./uploads:/usr/src/app/uploads
+
+volumes:
+  pgdata:
